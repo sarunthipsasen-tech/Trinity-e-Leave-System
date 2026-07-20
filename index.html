@@ -16,7 +16,7 @@ nav{background:#fff;border-bottom:1px solid var(--gray-200);padding:0 24px;displ
 .nav-tab{padding:6px 16px;border-radius:6px;border:none;background:transparent;color:var(--gray-500);cursor:pointer;font-family:'Sarabun',sans-serif;font-size:14px;font-weight:500;transition:all .15s;}
 .nav-tab:hover{background:var(--gray-100);color:var(--gray-700);}
 .nav-tab.active{background:var(--brand-light);color:var(--brand);}
-main{max-width:980px;margin:0 auto;padding:28px 20px;}
+main{max-width:100%;margin:0 auto;padding:28px 20px;}
 .section-title{font-size:20px;font-weight:700;color:var(--gray-900);margin-bottom:4px;}
 .section-sub{font-size:13px;color:var(--gray-500);margin-bottom:24px;}
 .card{background:#fff;border-radius:var(--radius);border:1px solid var(--gray-200);padding:24px;box-shadow:var(--shadow);}
@@ -46,7 +46,7 @@ textarea{resize:vertical;min-height:80px;}
 .badge-pending{background:var(--warn-light);color:var(--warn);}
 .badge-approved{background:var(--success-light);color:var(--success);}
 .badge-rejected{background:var(--danger-light);color:var(--danger);}
-.table-wrap{overflow-x:auto;border-radius:var(--radius);border:1px solid var(--gray-200);}
+.table-wrap{border-radius:var(--radius);border:1px solid var(--gray-200);}
 table{width:100%;border-collapse:collapse;}
 thead{background:var(--gray-50);}
 th{padding:10px 14px;text-align:left;font-size:12px;font-weight:600;color:var(--gray-500);letter-spacing:.03em;text-transform:uppercase;border-bottom:1px solid var(--gray-200);}
@@ -163,6 +163,17 @@ tr:hover td{background:var(--gray-50);}
   </div>
 </div>
 
+<!-- SUMMARY MODAL -->
+<div class="modal-overlay hidden" id="summaryModal">
+  <div class="modal" style="max-width:700px;width:95%;text-align:left;max-height:85vh;overflow-y:auto">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+      <h3 style="font-size:18px">📊 สรุปวันลาแต่ละคน</h3>
+      <button class="btn btn-secondary btn-sm" onclick="document.getElementById('summaryModal').classList.add('hidden')">✕ ปิด</button>
+    </div>
+    <div id="summaryContent"></div>
+  </div>
+</div>
+
 <!-- PRINT AREA -->
 <div id="printArea"></div>
 
@@ -225,6 +236,7 @@ tr:hover td{background:var(--gray-50);}
       <select id="filterStatus" style="font-size:13px;padding:8px 10px" onchange="filterList()">
         <option value="">ทุกสถานะ</option><option value="pending">รออนุมัติ</option><option value="approved">อนุมัติแล้ว</option><option value="rejected">ไม่อนุมัติ</option>
       </select>
+      <button class="btn btn-sm" style="background:#F0F9FF;color:#0369A1;border:1px solid #BAE6FD;white-space:nowrap" onclick="showSummary()">📊 สรุปวันลา</button>
     </div>
   </div>
   <div class="section-sub">อัปเดต real-time ทุก 8 วินาที</div>
@@ -234,8 +246,18 @@ tr:hover td{background:var(--gray-50);}
     <div class="stat-card"><div class="stat-num" style="color:var(--success)" id="st_approved">0</div><div class="stat-label">อนุมัติแล้ว</div></div>
   </div>
   <div class="table-wrap">
-    <table>
-      <thead><tr><th>ชื่อ-นามสกุล</th><th>แผนก</th><th>ประเภท</th><th>วันที่</th><th>จำนวน</th><th>สถานะ</th><th>วันลาสะสม</th><th>วันที่ยื่น</th><th>จัดการ</th></tr></thead>
+    <table style="width:100%">
+      <thead><tr>
+        <th style="min-width:130px;white-space:nowrap">ชื่อ-นามสกุล</th>
+        <th style="min-width:110px;white-space:nowrap">แผนก</th>
+        <th style="min-width:80px;white-space:nowrap">ประเภท</th>
+        <th style="min-width:170px;white-space:nowrap">วันที่</th>
+        <th style="min-width:65px;white-space:nowrap">จำนวน</th>
+        <th style="min-width:95px;white-space:nowrap">สถานะ</th>
+        <th style="min-width:190px">วันลาสะสม</th>
+        <th style="min-width:115px;white-space:nowrap">วันที่ยื่น</th>
+        <th style="min-width:80px;white-space:nowrap">จัดการ</th>
+      </tr></thead>
       <tbody id="listBody"><tr><td colspan="9" style="text-align:center;color:var(--gray-400);padding:32px">กำลังโหลด...</td></tr></tbody>
     </table>
   </div>
@@ -329,9 +351,18 @@ const DB_URL = 'https://day-off-63954-default-rtdb.asia-southeast1.firebasedatab
 const ADMIN_EMAIL = 'phatara.l@trinitycolegal.com';
 const ADMIN_PW = '136430';
 const COMPANY_NAME = 'บริษัท ทรีนิตี้แอนด์โคลีเกิ้ล จำกัด';
-const EMPLOYEE_TEMPLATE_ID = 'template_7o37i9k'; // template แจ้งพนักงาน
 const SITE_URL = 'https://trinityhr.github.io/Trinity-e-Leave-System/';
 const TYPE_LABEL = {sick:'ลาป่วย',vacation:'ลาพักร้อน',personal:'ลากิจ',maternity:'ลาคลอด',ordain:'ลาบวช'};
+function stripPrefix(name){
+  // normalize whitespace first
+  let n=(name||'').trim().replace(/ /g,' ').replace(/\s+/g,' ');
+  const prefixes=['นางสาว','นาย','นาง','ด.ช.','ด.ญ.','Mr.','Mrs.','Ms.'];
+  for(const p of prefixes){
+    if(n.startsWith(p)){ n=n.slice(p.length).trim(); break; }
+  }
+  return n.toLowerCase(); // lowercase for case-insensitive compare
+}
+function normalName(name){ return stripPrefix(name); }
 const STATUS_BADGE = {
   pending:'<span class="badge badge-pending">⏳ รออนุมัติ</span>',
   approved:'<span class="badge badge-approved">✅ อนุมัติแล้ว</span>',
@@ -416,14 +447,15 @@ function getQuota(type){
   return stored ? parseInt(stored) : (DEFAULT_QUOTA[type]||0);
 }
 function calcUsed(name, type){
-  return allLeaves.filter(l=>l.name===name && l.type===type && l.status==='approved')
+  const n=normalName(name);
+  return allLeaves.filter(l=>normalName(l.name)===n && l.type===type && l.status==='approved')
     .reduce((s,l)=>s+(parseFloat(l.days)||0),0);
 }
 function quotaSummaryHtml(name){
   const types = ['sick','vacation','personal'];
   return types.map(t=>{
-    const used=calcUsed(name,t), quota=getQuota(t), remain=Math.max(0,quota-used);
-    return `<div style="font-size:11px;white-space:nowrap">${TYPE_LABEL[t]}: ใช้ ${used}/${quota} (เหลือ ${remain})</div>`;
+    const used=calcUsed(normalName(name),t), quota=getQuota(t), remain=Math.max(0,quota-used);
+    return '<div style="font-size:11px;white-space:nowrap">'+TYPE_LABEL[t]+': ใช้ '+used+'/'+quota+' (เหลือ '+remain+')</div>';
   }).join('');
 }
 
@@ -492,21 +524,71 @@ async function sendAdminEmail(leave){
 }
 async function sendEmployeeEmail(leave,status){
   if(!leave.email) return;
-  const svc=getSetting('ejService'), key=getSetting('ejKey');
-  if(!svc||!key) return;
-  try{
-    emailjs.init(key);
-    await emailjs.send(svc, EMPLOYEE_TEMPLATE_ID, {
-      to_email: leave.email,
-      name: leave.name,
-      status: `ผลการพิจารณาใบลา: ${status==='approved'?'อนุมัติแล้ว':'ไม่อนุมัติ'}`,
-      leave_type: TYPE_LABEL[leave.type]||leave.type,
-      start: formatDate(leave.start),
-      end: formatDate(leave.end),
-      days: `${leave.days} วัน`,
-      reason: leave.reason
-    });
-  }catch(e){ console.log('EmailJS employee error',e); }
+  await sendEmail(leave.email,{
+    name:leave.name,
+    status:`ผลการพิจารณาใบลา: ${status==='approved'?'อนุมัติแล้ว':'ไม่อนุมัติ'}`,
+    leave_type:TYPE_LABEL[leave.type]||leave.type,
+    start:formatDate(leave.start), end:formatDate(leave.end),
+    days:`${leave.days} วัน`, reason:leave.reason,
+    site_url:`<a href="${SITE_URL}">ดูรายละเอียดในระบบ</a>`
+  });
+}
+
+// SUMMARY
+function showSummary(){
+  const people = {};
+  allLeaves.filter(l=>l.status==='approved').forEach(l=>{
+    const key=normalName(l.name);
+    if(!people[key]) people[key]={name:l.name.trim().replace(/\s+/g,' '),dept:l.dept,sick:0,vacation:0,personal:0,maternity:0,ordain:0};
+    // ใช้ชื่อเป็น key เพียงอย่างเดียว ไม่สนแผนก
+    people[key][l.type]=(people[key][l.type]||0)+(parseFloat(l.days)||0);
+  });
+  const list=Object.values(people).sort((a,b)=>a.name.localeCompare(b.name,'th'));
+  const qSick=getQuota('sick'),qVac=getQuota('vacation'),qPer=getQuota('personal');
+  if(!list.length){
+    document.getElementById('summaryContent').innerHTML='<div style="color:var(--gray-400);text-align:center;padding:32px">ยังไม่มีข้อมูลการลา</div>';
+    document.getElementById('summaryModal').classList.remove('hidden');
+    return;
+  }
+  // build rows
+  let rows = list.map((p,i) => {
+    const rSick=Math.max(0,qSick-p.sick), rVac=Math.max(0,qVac-p.vacation), rPer=Math.max(0,qPer-p.personal);
+    const bg = i%2===0 ? '#fff' : 'var(--gray-50)';
+    return '<tr style="background:'+bg+'">'
+      +'<td style="padding:10px 12px;border-bottom:1px solid var(--gray-100);white-space:nowrap;font-weight:600">'+p.name+'</td>'
+      +'<td style="padding:10px 12px;border-bottom:1px solid var(--gray-100);white-space:nowrap;color:var(--gray-500)">'+p.dept+'</td>'
+      +'<td style="padding:10px 12px;border-bottom:1px solid var(--gray-100);text-align:center">'+(p.sick||0)+'</td>'
+      +'<td style="padding:10px 12px;border-bottom:1px solid var(--gray-100);text-align:center;color:'+(rSick<=3?'var(--danger)':'var(--success)')+';font-weight:600">'+rSick+'</td>'
+      +'<td style="padding:10px 12px;border-bottom:1px solid var(--gray-100);text-align:center">'+(p.vacation||0)+'</td>'
+      +'<td style="padding:10px 12px;border-bottom:1px solid var(--gray-100);text-align:center;color:'+(rVac<=1?'var(--danger)':'var(--success)')+';font-weight:600">'+rVac+'</td>'
+      +'<td style="padding:10px 12px;border-bottom:1px solid var(--gray-100);text-align:center">'+(p.personal||0)+'</td>'
+      +'<td style="padding:10px 12px;border-bottom:1px solid var(--gray-100);text-align:center;color:'+(rPer<=1?'var(--danger)':'var(--success)')+';font-weight:600">'+rPer+'</td>'
+      +'</tr>';
+  }).join('');
+
+  document.getElementById('summaryContent').innerHTML =
+    '<table style="width:100%;border-collapse:collapse;font-size:13px">'
+    +'<thead>'
+    +'<tr style="background:var(--gray-100)">'
+    +'<th style="padding:10px 12px;text-align:left;border-bottom:2px solid var(--gray-200);white-space:nowrap">ชื่อ-นามสกุล</th>'
+    +'<th style="padding:10px 12px;text-align:left;border-bottom:2px solid var(--gray-200);white-space:nowrap">แผนก</th>'
+    +'<th style="padding:10px 12px;text-align:center;border-bottom:2px solid var(--gray-200);white-space:nowrap" colspan="2">ลาป่วย (/'+qSick+')</th>'
+    +'<th style="padding:10px 12px;text-align:center;border-bottom:2px solid var(--gray-200);white-space:nowrap" colspan="2">ลาพักร้อน (/'+qVac+')</th>'
+    +'<th style="padding:10px 12px;text-align:center;border-bottom:2px solid var(--gray-200);white-space:nowrap" colspan="2">ลากิจ (/'+qPer+')</th>'
+    +'</tr>'
+    +'<tr style="background:var(--gray-50)">'
+    +'<th style="padding:6px 12px;border-bottom:1px solid var(--gray-200)"></th>'
+    +'<th style="padding:6px 12px;border-bottom:1px solid var(--gray-200)"></th>'
+    +'<th style="padding:6px 12px;text-align:center;border-bottom:1px solid var(--gray-200);color:var(--gray-500)">ใช้ไป</th>'
+    +'<th style="padding:6px 12px;text-align:center;border-bottom:1px solid var(--gray-200);color:var(--success)">เหลือ</th>'
+    +'<th style="padding:6px 12px;text-align:center;border-bottom:1px solid var(--gray-200);color:var(--gray-500)">ใช้ไป</th>'
+    +'<th style="padding:6px 12px;text-align:center;border-bottom:1px solid var(--gray-200);color:var(--success)">เหลือ</th>'
+    +'<th style="padding:6px 12px;text-align:center;border-bottom:1px solid var(--gray-200);color:var(--gray-500)">ใช้ไป</th>'
+    +'<th style="padding:6px 12px;text-align:center;border-bottom:1px solid var(--gray-200);color:var(--success)">เหลือ</th>'
+    +'</tr>'
+    +'</thead><tbody>'+rows+'</tbody></table>'
+    +'<div style="margin-top:12px;font-size:11px;color:var(--gray-400)">* ตัวเลขสีแดง = เหลือน้อย | นับเฉพาะที่อนุมัติแล้ว</div>';
+  document.getElementById('summaryModal').classList.remove('hidden');
 }
 
 // LIST
@@ -514,16 +596,16 @@ function renderList(leaves){
   const tbody=document.getElementById('listBody');
   if(!leaves.length){ tbody.innerHTML='<tr><td colspan="9" style="text-align:center;color:var(--gray-400);padding:32px">ยังไม่มีรายการลา</td></tr>'; return; }
   tbody.innerHTML=leaves.map(l=>`<tr>
-    <td><strong>${l.name}</strong></td>
-    <td>${l.dept}</td>
-    <td>${TYPE_LABEL[l.type]||l.type}</td>
+    <td style="white-space:nowrap"><strong>${l.name}</strong></td>
+    <td style="white-space:nowrap">${l.dept}</td>
+    <td style="white-space:nowrap">${TYPE_LABEL[l.type]||l.type}</td>
     <td style="white-space:nowrap">${formatDate(l.start)}${l.start!==l.end?' – '+formatDate(l.end):''}</td>
-    <td style="text-align:center">${l.days} วัน</td>
-    <td>${STATUS_BADGE[l.status]||l.status}</td>
-    <td style="font-size:11px;line-height:1.6">${quotaSummaryHtml(l.name)}</td>
+    <td style="text-align:center;white-space:nowrap">${l.days} วัน</td>
+    <td style="white-space:nowrap">${STATUS_BADGE[l.status]||l.status}</td>
+    <td style="font-size:11px;line-height:1.8">${quotaSummaryHtml(l.name)}</td>
     <td style="color:var(--gray-400);font-size:11px;white-space:nowrap">${formatTs(l.createdAt)}</td>
     <td>
-      <div style="display:flex;gap:4px">
+      <div style="display:flex;gap:4px;white-space:nowrap">
         <button class="btn btn-sm btn-print" onclick="printLeave('${l.id}')" title="ปริ้นใบลา">🖨️</button>
         <button class="btn btn-sm btn-delete" onclick="askDelete('${l.id}','${l.name}')" title="ลบรายการ">🗑️</button>
       </div>
